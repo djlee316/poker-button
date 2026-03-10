@@ -1,0 +1,46 @@
+name: Build Poker Button Firmware
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:   # allows manual trigger from GitHub website
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v1
+
+      - name: Install ESP32 board support
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls \
+            https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@2.0.17
+
+      - name: Install required libraries
+        run: |
+          arduino-cli lib install "Arduino_GFX_Library"
+          arduino-cli lib install "CST816S"
+
+      - name: Compile firmware
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc \
+            --output-dir ./build \
+            ./PokerButton/PokerButton.ino
+
+      - name: Upload compiled .bin as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokerButton-firmware
+          path: |
+            build/*.bin
+            build/*.elf
+          retention-days: 30
